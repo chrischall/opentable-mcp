@@ -64,8 +64,15 @@ describe('FetchproxyTransport constructor', () => {
       serverName: 'opentable-mcp',
       version: '1.2.3',
       domains: ['opentable.com'],
-      port: 37149,
     });
+  });
+
+  it('leaves the port unset by default, so @fetchproxy/server applies FETCHPROXY_WS_PORT ?? 37149', () => {
+    // A hard-coded 37149 here always won and silently defeated the
+    // fleet-wide FETCHPROXY_WS_PORT override (mcp-utils 3.13.0 port fix).
+    new FetchproxyTransport({ version: '1.2.3' });
+
+    expect(ctorCalls[0]).toHaveProperty('port', undefined);
   });
 
   it('honors an explicit port and server name override', () => {

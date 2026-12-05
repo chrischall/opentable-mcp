@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { OpenTableClient } from '../src/client.js';
 import type { OpenTableTransport } from '../src/transport.js';
 import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
-import { createTestHarness } from './helpers.js';
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 
 describe('healthcheck capability scope', () => {
   it.each(['User-agent: *\nDisallow: /user/', '<!doctype html><html>Human verification</html>'])('does not infer business capability success from %s', async body => {

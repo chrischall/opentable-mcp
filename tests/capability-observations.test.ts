@@ -12,7 +12,7 @@ import { registerSearchTools } from '../src/tools/search.js';
 import { registerRestaurantTools } from '../src/tools/restaurants.js';
 import { registerReservationTools } from '../src/tools/reservations.js';
 import { withCapabilities } from '../src/tools/healthcheck.js';
-import { createTestHarness } from './helpers.js';
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 
 const menuFixture = JSON.parse(readFileSync(new URL('./fixtures/restaurant-menus-state.json', import.meta.url), 'utf8'));
 const menuHtml = `<script>${JSON.stringify({ windowVariables: { __INITIAL_STATE__: menuFixture } })}</script>`;

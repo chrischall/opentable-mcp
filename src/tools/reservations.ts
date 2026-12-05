@@ -27,10 +27,12 @@ import {
   confirmTokenParam,
   minifiedResult,
   confirmWrite,
-  untrustedEnvelope,
-  UNTRUSTED_CONTENT_RULE,
+  briefLine,
+  messageOf,
+  BRIEF_MAX,
+  NO_DATE,
 } from '@chrischall/mcp-utils';
-import { OT_VIEWS, viewArg, viewResponse } from '../view.js';
+import { briefKit, NOTE, viewArg, viewResponse } from '../view.js';
 import { foodMeta, RESERVATION_ALIASES } from './hints.js';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { type OpenTableClient, AVAILABILITY_GRAPHQL_OP_NAME } from '../client.js';
@@ -100,47 +102,30 @@ const ReservationDate = (description = 'YYYY-MM-DD') =>
     .regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'date must be YYYY-MM-DD')
     .describe(description);
 
-/** `opentable_list_reservations` honours the server's rungs plus `brief`, the
- *  one-line-per-item answer a context-group intent call asks its canonical read for. */
-const RESERVATION_VIEWS = [...OT_VIEWS, 'brief'] as const;
-
-const BRIEF_MAX = 120;
-/** The shortest the title is cut to before the status gives way too. */
-const BRIEF_TITLE_FLOOR = 24;
-
-const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, Math.max(n - 1, 0))}…` : s);
-
 /**
- * One brief line: `<restaurant>, party of <n> — <date>T<time> | no date — <status>`,
- * cut to ≤ {@link BRIEF_MAX} chars as a WHOLE, title first: the restaurant
- * name shortens until the line fits, and if the status alone would still
- * overflow once the name is at its floor, the status is cut as well. A name
- * that starts with `-- ` or `\` is escaped with one leading `\`, so a
- * restaurant can never pass its listing off as a note line (`-- none`).
+ * One brief line: `<restaurant>, party of <n> — <date>T<time> | no date — <status>`.
+ *
+ * The shared contract (`briefLine`, `@chrischall/mcp-utils`) does the cutting
+ * and escaping: the line is cut to ≤ {@link BRIEF_MAX} chars as a WHOLE,
+ * title first — the restaurant name shortens until the line fits, and if the
+ * status alone would still overflow once the name is at its floor, the status
+ * is cut as well; a name that starts with `-- ` or `\` carries one leading
+ * `\`, so a restaurant can never pass its listing off as a note line.
+ *
+ * `, party of <n>` is this server's own text, so it is kept whole: the line
+ * is built with the party's length reserved, then the party goes in right
+ * after the (possibly cut) name. The date slot carries the time when the
+ * dashboard has one.
  */
 export function briefReservationLine(r: FormattedReservation): string {
-  const when = r.date ? (r.time ? `${r.date}T${r.time}` : r.date) : 'no date';
-  const status = r.status ? r.status.toLowerCase() : 'unknown';
-  const name = r.restaurant_name.startsWith('-- ') || r.restaurant_name.startsWith('\\') ? `\\${r.restaurant_name}` : r.restaurant_name;
+  const when = r.date ? (r.time ? `${r.date}T${r.time}` : r.date) : NO_DATE;
   const party = `, party of ${r.party_size}`;
-  const sep = ` — ${when} — `;
-  const room = BRIEF_MAX - party.length - sep.length;
-  if (name.length + status.length <= room) return `${name}${party}${sep}${status}`;
-  const nameRoom = Math.max(room - status.length, Math.min(name.length, BRIEF_TITLE_FLOOR));
-  const shownName = cut(name, nameRoom);
-  return `${shownName}${party}${sep}${cut(status, room - shownName.length)}`;
-}
-
-/** Who writes the brief lines' text: the one third-party field is the restaurant name. */
-const BRIEF_WHO_WROTE = 'Restaurant names are written by the restaurants on OpenTable.';
-
-/**
- * The brief answer: the lines inside the fleet untrusted-data envelope as
- * `data: string[]`, minified, note first — `-- none` when there is nothing.
- */
-export function briefReservationsResponse(reservations: FormattedReservation[]): ReturnType<typeof minifiedResult> {
-  const lines = reservations.length > 0 ? reservations.map(briefReservationLine) : ['-- none'];
-  return minifiedResult(untrustedEnvelope(lines, { note: `${BRIEF_WHO_WROTE} ${UNTRUSTED_CONTENT_RULE}` }));
+  const line = briefLine(
+    { title: r.restaurant_name, date: when, status: r.status ? r.status.toLowerCase() : 'unknown' },
+    { max: BRIEF_MAX - party.length },
+  );
+  const at = line.lastIndexOf(` — ${when} — `);
+  return `${line.slice(0, at)}${party}${line.slice(at)}`;
 }
 
 /** `time` input shared by the slot/booking tools: 24h HH:MM. A free-text
@@ -365,14 +350,10 @@ export function registerReservationTools(
         aliases: RESERVATION_ALIASES,
       }),
       inputSchema: z.object({
-        view: z
-          .enum(RESERVATION_VIEWS)
-          .optional()
-          .describe(
-            'Response shape. "compact" (default) strips image/avatar URLs; "full" returns the parsed reservations untouched; ' +
-              '"brief" answers one text line per reservation: "<restaurant>, party of <n> — <date>T<time> or no date — <status>", ' +
-              'inside the untrusted-data envelope as data: string[] (restaurant names are third-party text); "-- none" when there are none.'
-          ),
+        view: briefKit.viewArg(
+          `${NOTE} Here a brief line's title is "<restaurant>, party of <n>" and its date carries the time ` +
+            '("<date>T<time>") when the reservation has one.',
+        ),
         scope: z.enum(['upcoming', 'past', 'all']).optional(),
         start_date: ReservationDate('YYYY-MM-DD; only reservations on or after this date (inclusive)').optional(),
         end_date: ReservationDate('YYYY-MM-DD; only reservations on or before this date (inclusive)').optional(),
@@ -383,9 +364,7 @@ export function registerReservationTools(
       const reservations = parseDiningDashboard(html, scope ?? 'upcoming').filter(
         (r) => (!start_date || r.date >= start_date) && (!end_date || (r.date !== '' && r.date <= end_date))
       );
-      if (view === 'brief') {
-        return briefReservationsResponse(reservations);
-      }
+      if (briefKit.isBrief(view)) return briefKit.briefResult(reservations.map(briefReservationLine));
       return viewResponse(view, reservations);
     }
   );
@@ -1593,7 +1572,7 @@ async function findReservation(
     const rows = parseDiningDashboard(await client.fetchHtml(DINING_DASHBOARD_PATH), 'all');
     return { row: rows.find((r) => r.confirmation_number === confirmationNumber) ?? null };
   } catch (e) {
-    return { row: null, error: e instanceof Error ? e.message : String(e) };
+    return { row: null, error: messageOf(e) };
   }
 }
 

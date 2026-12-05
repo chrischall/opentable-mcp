@@ -1,6 +1,7 @@
 #!/usr/bin/env tsx
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { messageOf } from '@chrischall/mcp-utils';
 import { probeDate } from './probe-date.js';
 import {
   classifyProbeFailure,
@@ -34,7 +35,7 @@ try {
   );
 } catch (e) {
   // The server never came up, so this is a transport failure by construction.
-  fail(e instanceof Error ? e.message : String(e), 'bridge_unavailable');
+  fail(messageOf(e), 'bridge_unavailable');
 }
 
 let r;
@@ -45,7 +46,7 @@ try {
   });
 } catch (e) {
   await client.close().catch(() => {});
-  fail(e instanceof Error ? e.message : String(e), 'bridge_unavailable');
+  fail(messageOf(e), 'bridge_unavailable');
 }
 
 const text = (r.content as Array<{ text: string }>)[0]!.text;
@@ -66,6 +67,6 @@ try {
   // A non-JSON body on a non-error response is itself a failure: the tool
   // claimed success and returned something unparseable.
   await client.close().catch(() => {});
-  fail(`unparseable tool output: ${e instanceof Error ? e.message : String(e)}`);
+  fail(`unparseable tool output: ${messageOf(e)}`);
 }
 await client.close();

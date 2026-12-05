@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createTestHarness } from '@chrischall/mcp-utils/test';
+import { createTestHarness, expectMintHintContract, listRegisteredTools, mintHintReport } from '@chrischall/mcp-utils/test';
 import type { OpenTableClient } from '../src/client.js';
 import type { OpenTableTransport } from '../src/transport.js';
 import { registerReservationTools } from '../src/tools/reservations.js';
@@ -11,19 +11,11 @@ import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 
 /**
  * Context-group hints (`_meta.mint`, mcp-host spec 2026-11-03 D4), asserted
- * against the served tool list — what a host actually sees.
+ * against the served tool list — what a host actually sees. The host contract
+ * (shape, vocabulary, canonical rules, alias limits) is checked by
+ * `@chrischall/mcp-utils/test`'s `expectMintHintContract`; this file keeps the
+ * decisions that are OpenTable's own: the intent table and the canonical read.
  */
-type Listed = {
-  name: string;
-  annotations?: { readOnlyHint?: boolean };
-  inputSchema: { properties?: Record<string, { enum?: string[] }> };
-  _meta?: { mint?: Record<string, unknown> };
-};
-
-const DOMAINS = ['school', 'home', 'work', 'family', 'health', 'money', 'travel', 'food'];
-const INTENTS = ['whats-new', 'whats-due', 'whats-on', 'lookup', 'turn-on-off', 'send', 'change', 'other'];
-const READ_INTENTS = ['whats-new', 'whats-due', 'whats-on'];
-const KEYS = ['domain', 'intent', 'canonical', 'subject', 'when', 'aliases'];
 
 /** The intent every tool declares — this table is the assertion. */
 const EXPECTED_INTENT: Record<string, string> = {
@@ -50,87 +42,40 @@ const transport = {
   bridgeStatus: () => ({}),
 } as unknown as OpenTableTransport;
 
-async function harness() {
-  return createTestHarness((server) => {
-    registerReservationTools(server, client);
-    registerUserTools(server, client);
-    registerFavoriteTools(server, client);
-    registerSearchTools(server, client);
-    registerRestaurantTools(server, client);
-    registerHealthcheckTools(server, client, transport);
-  });
-}
+const registerAll = (server: Parameters<typeof registerUserTools>[0]) => {
+  registerReservationTools(server, client);
+  registerUserTools(server, client);
+  registerFavoriteTools(server, client);
+  registerSearchTools(server, client);
+  registerRestaurantTools(server, client);
+  registerHealthcheckTools(server, client, transport);
+};
 
-async function served(): Promise<Listed[]> {
-  const h = await harness();
-  const { tools } = await h.client.listTools();
-  await h.close();
-  return tools as Listed[];
-}
-
-const hinted = (tools: Listed[]) => tools.filter((t) => !t.name.endsWith('_healthcheck'));
+const harness = () => createTestHarness(registerAll);
+const served = () => listRegisteredTools(registerAll);
 
 afterEach(() => vi.clearAllMocks());
 
 describe('_meta.mint on tools/list', () => {
-  it('names every served tool, so a new tool cannot skip the decision', async () => {
+  it('every tool but the healthcheck carries a valid food-domain hint', async () => {
     const tools = await served();
     expect(tools.map((t) => t.name)).toContain('opentable_healthcheck');
-    expect(hinted(tools).map((t) => t.name).sort()).toEqual(Object.keys(EXPECTED_INTENT).sort());
+    expectMintHintContract(tools, { prefix: 'opentable', domain: 'food' });
   });
 
-  it('every tool except the healthcheck carries domain food and its intent', async () => {
-    for (const t of hinted(await served())) {
-      const m = t._meta?.mint;
-      expect(m, t.name).toBeDefined();
-      expect(m!.domain, t.name).toBe('food');
-      expect(m!.intent, t.name).toBe(EXPECTED_INTENT[t.name]);
-    }
+  it('each tool declares the intent in the table, so a new tool cannot skip the decision', async () => {
+    const byIntent: Record<string, string[]> = {};
+    for (const [name, intent] of Object.entries(EXPECTED_INTENT)) (byIntent[intent] ??= []).push(name);
+    const report = mintHintReport(await served(), { prefix: 'opentable', domain: 'food' });
+    const sorted = (r: Record<string, string[]>) =>
+      Object.fromEntries(Object.entries(r).map(([k, v]) => [k, [...v].sort()]));
+    expect(sorted(report.byIntent)).toEqual(sorted(byIntent));
+    expect(report.canonical).toEqual(['opentable_list_reservations']);
   });
 
   it('the healthcheck joins no group', async () => {
     const hc = (await served()).find((t) => t.name === 'opentable_healthcheck');
     expect(hc?._meta?.mint).toBeUndefined();
-  });
-
-  it('every hint is shaped per the host contract', async () => {
-    for (const t of hinted(await served())) {
-      const m = t._meta!.mint!;
-      const props = t.inputSchema.properties ?? {};
-      expect(Object.keys(m).filter((k) => !KEYS.includes(k)), t.name).toEqual([]);
-      expect(DOMAINS, t.name).toContain(m.domain);
-      expect(INTENTS, t.name).toContain(m.intent);
-      if ('canonical' in m) expect(m.canonical, t.name).toBe(true);
-      if ('subject' in m) expect(props, t.name).toHaveProperty(m.subject as string);
-      if ('when' in m) {
-        const when = m.when as Record<string, string>;
-        expect(Object.keys(when).sort(), t.name).toEqual(['end', 'start']);
-        expect(props, t.name).toHaveProperty(when.start);
-        expect(props, t.name).toHaveProperty(when.end);
-      }
-      if ('aliases' in m) {
-        const aliases = m.aliases as string[];
-        expect(aliases.length, t.name).toBeGreaterThan(0);
-        expect(aliases.length, t.name).toBeLessThanOrEqual(8);
-        for (const a of aliases) {
-          expect(a.length, t.name).toBeLessThanOrEqual(40);
-          expect(a, t.name).toBe(a.toLowerCase());
-          expect(a, t.name).not.toMatch(/^opentable_/);
-        }
-      }
-    }
-  });
-
-  it('canonical only on read-only whats-new/due/on reads, at most one per intent', async () => {
-    const canonical = hinted(await served()).filter((t) => t._meta!.mint!.canonical === true);
-    for (const t of canonical) {
-      expect(t.annotations?.readOnlyHint, t.name).toBe(true);
-      expect(READ_INTENTS, t.name).toContain(t._meta!.mint!.intent);
-    }
-    for (const intent of READ_INTENTS) {
-      expect(canonical.filter((t) => t._meta!.mint!.intent === intent).length, intent).toBeLessThanOrEqual(1);
-    }
-    expect(canonical.map((t) => t.name)).toEqual(['opentable_list_reservations']);
   });
 
   it('the reservations read declares its range and no subject (one diner, nothing to list)', async () => {
@@ -142,7 +87,7 @@ describe('_meta.mint on tools/list', () => {
       when: { start: 'start_date', end: 'end_date' },
       aliases: ['dinner', 'reservations', 'restaurant', 'table', 'eating out', 'dinner plans'],
     });
-    expect(t.inputSchema.properties!.view.enum).toContain('brief');
+    expect((t.inputSchema!.properties!.view as { enum: string[] }).enum).toContain('brief');
   });
 });
 
@@ -236,6 +181,14 @@ describe('the canonical read answers view: brief', () => {
       '\\\\Slash Bar, party of 2 — 2026-05-01T19:00 — confirmed',
       '--Dashes, party of 2 — 2026-05-01T19:00 — confirmed',
     ]);
+  });
+
+  it('flattens a restaurant name onto one line (control characters dropped, whitespace collapsed)', async () => {
+    mockFetchHtml.mockResolvedValue(dashboard(reservation({ restaurantName: '  Line\nBreak\t  Bistro\u0007 ' })));
+    const h = await harness();
+    const result = await h.callTool('opentable_list_reservations', { view: 'brief' });
+    await h.close();
+    expect(briefOf(result).envelope.data).toEqual(['Line Break Bistro, party of 2 — 2026-05-01T19:00 — confirmed']);
   });
 
   it('cuts the line as a whole, title first: an overlong status is cut too, never only the title', async () => {

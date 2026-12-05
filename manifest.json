@@ -57,7 +57,7 @@
     "ws_port": {
       "type": "string",
       "title": "Bridge WebSocket port",
-      "description": "Optional. Overrides the fetchproxy WebSocket port (default 37149, the fleet-shared port). Leave blank for the default.",
+      "description": "Optional. Overrides the fetchproxy WebSocket port (default: FETCHPROXY_WS_PORT, else 37149, the fleet-shared port). Leave blank for the default.",
       "required": false
     },
     "fetchproxy_ws_host": {

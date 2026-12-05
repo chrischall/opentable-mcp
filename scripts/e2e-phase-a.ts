@@ -1,6 +1,7 @@
 #!/usr/bin/env tsx
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { messageOf } from '@chrischall/mcp-utils';
 import {
   classifyProbeFailure,
   describeProbeFailure,
@@ -33,7 +34,7 @@ const transport = new StdioClientTransport({
 try {
   await client.connect(transport);
 } catch (e) {
-  fail(e instanceof Error ? e.message : String(e), 'bridge_unavailable');
+  fail(messageOf(e), 'bridge_unavailable');
 }
 
 for (const name of ['opentable_list_reservations', 'opentable_get_profile', 'opentable_list_favorites']) {
@@ -42,7 +43,7 @@ for (const name of ['opentable_list_reservations', 'opentable_get_profile', 'ope
     result = await client.callTool({ name, arguments: {} });
   } catch (e) {
     await client.close().catch(() => {});
-    fail(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'bridge_unavailable');
+    fail(`${name}: ${messageOf(e)}`, 'bridge_unavailable');
   }
   const text = (result.content as Array<{ text: string }>)[0]!.text;
   if (result.isError) {
@@ -54,7 +55,7 @@ for (const name of ['opentable_list_reservations', 'opentable_get_profile', 'ope
     parsed = JSON.parse(text);
   } catch (e) {
     await client.close().catch(() => {});
-    fail(`${name}: unparseable tool output: ${e instanceof Error ? e.message : String(e)}`);
+    fail(`${name}: unparseable tool output: ${messageOf(e)}`);
   }
   const summary = Array.isArray(parsed)
     ? `${parsed.length} entries`

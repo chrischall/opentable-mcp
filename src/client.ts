@@ -12,6 +12,7 @@ import {
   SessionNotAuthenticatedError,
   truncateErrorMessage,
   UpstreamHttpError,
+  messageOf,
 } from '@chrischall/mcp-utils';
 import { IncompletePageError, ParseError } from './initial-state.js';
 import type { FetchInit, FetchResult, OpenTableTransport } from './transport.js';
@@ -57,7 +58,7 @@ export function capabilityFailureCode(error: unknown, fallback: string): string 
     const structured = typeof statusCode === 'number' ? statusCode : typeof status === 'number' ? status : undefined;
     if (structured !== undefined) return `http_${structured}`;
   }
-  const worded = (error instanceof Error ? error.message : String(error)).match(APOLLO_STATUS_WORDING)?.[1];
+  const worded = messageOf(error).match(APOLLO_STATUS_WORDING)?.[1];
   return worded ? `http_${worded}` : fallback;
 }
 
@@ -198,7 +199,7 @@ export class OpenTableClient {
       return await this.transport.graphqlQuery({ name, variables });
     } catch (error) {
       if (name !== AVAILABILITY_GRAPHQL_OP_NAME) throw error;
-      const message = truncateErrorMessage(error instanceof Error ? error.message : String(error));
+      const message = truncateErrorMessage(messageOf(error));
       this.recordCapability('availability', 'failed', capabilityFailureCode(error, 'graphql_error'));
       throw new Error(`${message}. Availability is unverified, not empty. A successful robots/bridge probe does not test this operation. Open or refresh an OpenTable restaurant page in the signed-in bridged browser, allow its availability query to load, complete any visible sign-in/human challenge, then retry once. Do not cycle through other restaurants or use a booking preview as a probe.`, { cause: error });
     }

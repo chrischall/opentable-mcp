@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import type { OpenTableClient } from '../../src/client.js';
 import { registerReservationTools } from '../../src/tools/reservations.js';
 import { registerFavoriteTools } from '../../src/tools/favorites.js';
-import { createTestHarness } from '../helpers.js';
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 
 // MCP clients auto-approve readOnlyHint tools without a prompt, so a tool
 // that writes anything server-side (including a slot-lock) must not claim

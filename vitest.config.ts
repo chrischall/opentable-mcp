@@ -1,13 +1,9 @@
-import { configDefaults, defineConfig } from 'vitest/config';
+import { defineFleetConfig } from '@chrischall/mcp-utils/test/vitest';
 
-export default defineConfig({
+// defineFleetConfig keeps vitest's default excludes plus `.claude/**` (Claude
+// Code agent worktrees, full copies of the repo), `node_modules` and `dist`.
+export default defineFleetConfig({
   test: {
-    // Claude Code puts each agent worktree, a full copy of the repo, under .claude/worktrees/: without this a
-    // root `vitest run` runs every copy's tests too.
-    exclude: [...configDefaults.exclude, '**/.claude/**'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'html'],
-    },
+    coverage: { provider: 'v8', reporter: ['text', 'html'] },
   },
 });

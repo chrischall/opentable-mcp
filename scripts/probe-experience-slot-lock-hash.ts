@@ -22,7 +22,7 @@ const TIME = '18:00';
 const PARTY = 2;
 
 async function main(): Promise<void> {
-  const transport = new FetchproxyTransport({ port: 37149, version: '0.9.1' });
+  const transport = new FetchproxyTransport({ version: '0.9.1' });
   await transport.start();
   const client = new OpenTableClient({ transport });
   try {

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { UpstreamHttpError } from '@chrischall/mcp-utils';
 import type { OpenTableClient } from '../../src/client.js';
 import { registerRestaurantTools } from '../../src/tools/restaurants.js';
-import { createTestHarness } from '../helpers.js';
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/restaurant-menus-state.json', import.meta.url), 'utf8'));
 const html = `<script>${JSON.stringify({ windowVariables: { __INITIAL_STATE__: fixture } })}</script>`;

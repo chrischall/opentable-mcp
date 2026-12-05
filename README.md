@@ -166,7 +166,7 @@ In that mode you don't need ContextMint Bridge. Every OpenTable request becomes 
 
 **Note:** this path requires mcp-chrome ≥ the release containing [PR #348](https://github.com/hangwin/mcp-chrome/pull/348) (`tabUrl` parameter on `chrome_network_request`). Pre-#348 mcp-chrome versions are active-tab-only and will misbehave for cross-origin fetches. Live-verification of this path is pending the upstream merge.
 
-Other env vars: `OT_WS_PORT` (default 37149) overrides the fetchproxy WebSocket port; `OT_MCP_CHROME_URL` (default `http://127.0.0.1:12306/mcp`) overrides the mcp-chrome endpoint.
+Other env vars: `OT_WS_PORT` overrides the fetchproxy WebSocket port (default: `FETCHPROXY_WS_PORT`, else 37149); `OT_MCP_CHROME_URL` (default `http://127.0.0.1:12306/mcp`) overrides the mcp-chrome endpoint.
 
 ## Confirmations
 

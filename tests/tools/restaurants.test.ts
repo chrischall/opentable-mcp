@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import type { OpenTableClient } from '../../src/client.js';
 import { UpstreamHttpError } from '@chrischall/mcp-utils';
 import { registerRestaurantTools } from '../../src/tools/restaurants.js';
-import { createTestHarness } from '../helpers.js';
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 
 const mockFetchHtml = vi.fn();
 const mockClient = { fetchHtml: mockFetchHtml } as unknown as OpenTableClient;

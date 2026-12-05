@@ -7,7 +7,7 @@ import {
   registerReservationTools,
   buildAvailabilityVariables,
 } from '../../src/tools/reservations.js';
-import { createTestHarness, parseToolResult } from '../helpers.js';
+import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
 import { decodeBookingToken, encodeBookingToken } from '../../src/booking-token.js';
 import { FetchproxyBridgeDownError, FetchproxyTimeoutError } from '@fetchproxy/server';
 
