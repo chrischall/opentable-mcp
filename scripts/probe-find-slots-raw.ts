@@ -25,7 +25,7 @@ const DATE = process.env.OT_PROBE_DATE ?? probeDate();
 const TIME = process.env.OT_PROBE_TIME ?? '20:45';
 const PARTY = Number(process.env.OT_PROBE_PARTY ?? 5);
 
-const transport = new FetchproxyTransport({ port: 37149, version: '0.9.1' });
+const transport = new FetchproxyTransport({ version: '0.9.1' });
 await transport.start();
 const client = new OpenTableClient({ transport });
 

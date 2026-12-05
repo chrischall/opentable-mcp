@@ -4,7 +4,8 @@
 // Boot sequence:
 //   1. Pick a transport based on $OT_BRIDGE (default: 'websocket').
 //      - websocket: wrap @fetchproxy/server's FetchproxyServer (listening
-//        on 127.0.0.1:37149). The shared ContextMint Bridge
+//        on 127.0.0.1:$OT_WS_PORT, else $FETCHPROXY_WS_PORT, else 37149).
+//        The shared ContextMint Bridge
 //        extension — installed separately, not in this repo — connects
 //        here. See https://github.com/nullnet-app/contextmint-bridge.
 //      - mcp-chrome: open an MCP-over-HTTP connection to hangwin/mcp-chrome
@@ -18,7 +19,8 @@
 //
 // The transport outlives the MCP session. On SIGINT/SIGTERM we close it
 // so ports/connections don't leak between client restarts.
-import { runMcp, readEnvVar } from '@chrischall/mcp-utils';
+import { runMcp, readEnvVar, readPortEnv } from '@chrischall/mcp-utils';
+import { FETCHPROXY_DEFAULT_PORT } from '@chrischall/mcp-utils/fetchproxy';
 import { OpenTableClient } from './client.js';
 import { McpChromeTransport } from './transport-mcp-chrome.js';
 import { FetchproxyTransport } from './transport-fetchproxy.js';
@@ -38,13 +40,14 @@ const bridgeKind: BridgeKind =
   bridgeKindRaw === 'mcp-chrome' ? 'mcp-chrome' : 'websocket';
 
 const mcpChromeUrl = readEnvVar('OT_MCP_CHROME_URL');
-const wsPort = readEnvVar('OT_WS_PORT');
+// Unset → undefined, so @fetchproxy/server applies FETCHPROXY_WS_PORT ?? 37149.
+const wsPort = readPortEnv('OT_WS_PORT');
 
 const transport =
   bridgeKind === 'mcp-chrome'
     ? new McpChromeTransport({ url: mcpChromeUrl })
     : new FetchproxyTransport({
-        port: wsPort ? Number(wsPort) : undefined,
+        port: wsPort,
         version: VERSION,
       });
 
@@ -60,7 +63,8 @@ const banner =
     ? `[opentable-mcp] v${VERSION} — bridging via hangwin/mcp-chrome at ` +
       (mcpChromeUrl ?? 'http://127.0.0.1:12306/mcp') +
       '. Requires mcp-chrome ≥ the release containing PR #348 (tabUrl support).'
-    : `[opentable-mcp] v${VERSION} — WebSocket bridge via @fetchproxy/server on 127.0.0.1:37149. ` +
+    : `[opentable-mcp] v${VERSION} — WebSocket bridge via @fetchproxy/server on 127.0.0.1:` +
+      `${wsPort ?? readPortEnv('FETCHPROXY_WS_PORT') ?? FETCHPROXY_DEFAULT_PORT}. ` +
       'Install the ContextMint Bridge extension (see https://github.com/nullnet-app/contextmint-bridge/releases) ' +
       'and sign in at opentable.com. ' +
       '(To use hangwin/mcp-chrome as the bridge instead, set OT_BRIDGE=mcp-chrome.)';

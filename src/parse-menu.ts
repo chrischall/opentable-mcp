@@ -1,3 +1,4 @@
+import { isRecord } from '@chrischall/mcp-utils';
 import { extractInitialState, ParseError } from './initial-state.js';
 
 export interface RestaurantMenus {
@@ -10,10 +11,6 @@ export interface RestaurantMenus {
   // currency, provider, updated timestamps and future fields are content.
   menus: Record<string, unknown>[];
   menu_url: string | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function menuUrl(value: unknown, sourceUrl: string): string | null {

@@ -30,7 +30,7 @@
         },
         {
           "name": "OT_WS_PORT",
-          "description": "Overrides the fetchproxy WebSocket port (default 37149, the fleet-shared port).",
+          "description": "Overrides the fetchproxy WebSocket port (default: FETCHPROXY_WS_PORT, else 37149, the fleet-shared port).",
           "isRequired": false,
           "format": "string"
         },

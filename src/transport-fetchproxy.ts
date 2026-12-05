@@ -18,6 +18,7 @@
 // convenience `request()` method throws typed `FetchproxyBridgeDownError`
 // / `FetchproxyTimeoutError` on failure (both subclasses of
 // `FetchproxyProtocolError`).
+import { messageOf } from '@chrischall/mcp-utils';
 import {
   createFetchproxyTransport,
   type FetchproxyTransport as FetchproxyTransportAdapter,
@@ -27,6 +28,11 @@ import type { FetchInit, FetchResult, GraphqlQueryInit, OpenTableTransport } fro
 import { AVAILABILITY_GRAPHQL_OP_NAME } from './client.js';
 
 export interface FetchproxyTransportOptions {
+  /**
+   * The bridge port. Leave it unset to let `@fetchproxy/server` apply its own
+   * `FETCHPROXY_WS_PORT ?? 37149` default; a hard-coded fallback here would
+   * silently defeat the fleet-wide `FETCHPROXY_WS_PORT` override.
+   */
   port?: number;
   /** MCP server name announced to the extension. Defaults to 'opentable-mcp'. */
   server?: string;
@@ -84,22 +90,22 @@ const RETRY_SAFE_GRAPHQL_OPS: ReadonlySet<string> = new Set([
  * ever changes: the miss is rethrown instead of tried on the next tab.
  */
 export function isGraphqlOpNotObserved(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-  return message.includes('not yet observed on this tab');
+  return messageOf(error).includes('not yet observed on this tab');
 }
 
 export class FetchproxyTransport implements OpenTableTransport {
   // mcp-utils' createFetchproxyTransport owns the FetchproxyServer construction
   // + start/close lifecycle (the boilerplate ~12 sibling MCPs duplicate). It
-  // forwards FetchproxyServerOpts verbatim, so the opentable contract is intact:
-  // port 37149, serverName, version, and the opentable.com domain pin. We keep
+  // forwards FetchproxyServerOpts verbatim (an unset port is not forwarded),
+  // so the opentable contract is intact: serverName, version, and the
+  // opentable.com domain pin. We keep
   // the opentable-specific fetch() mapping (relative path → www subdomain →
   // {status,body,url}) here since it's domain-specific, not generic glue.
   private readonly inner: FetchproxyTransportAdapter;
 
   constructor(opts: FetchproxyTransportOptions) {
     this.inner = createFetchproxyTransport({
-      port: opts.port ?? 37149,
+      port: opts.port,
       serverName: opts.server ?? 'opentable-mcp',
       version: opts.version,
       // Since 0.2.0 this takes a `domains` array. Subdomains of opentable.com
