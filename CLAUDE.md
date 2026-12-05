@@ -21,7 +21,7 @@ session — their cookies, their TLS, their JS context — never ours.
 
 - `OT_BRIDGE=websocket` (default) — wraps `@fetchproxy/server`'s
   `FetchproxyServer` (WebSocket on 127.0.0.1:37149; override with
-  `OT_WS_PORT`). The user installs the ContextMint Bridge extension once
+  `OT_WS_PORT`, else the fleet-wide `FETCHPROXY_WS_PORT`). The user installs the ContextMint Bridge extension once
   (Chrome / Safari) instead of loading a per-MCP embedded extension.
   See https://github.com/nullnet-app/contextmint-bridge/releases.
 - `OT_BRIDGE=mcp-chrome` — talks to hangwin/mcp-chrome at
@@ -37,9 +37,10 @@ session — their cookies, their TLS, their JS context — never ours.
 
 ## Commands
 
-- `npm test` — vitest, all mocked, no network. Must stay green.
-- `npm run build` — `tsc --noEmit` typecheck + esbuild bundle → `dist/bundle.js`.
-- `npx tsc --noEmit` — typecheck only (also runs as part of `npm run build`).
+- `npm test` — typecheck (`tsconfig.test.json`: src, tests, scripts) + vitest, all mocked, no network. Must stay green.
+- `npm run build` — typecheck + `mcp-utils-bundle --ws-no-native` → `dist/bundle.js`.
+- `npm run typecheck` — typecheck only (also runs as part of `npm test` and `npm run build`).
+- `npm run skills:check` — `skills/opentable/SKILL.md`'s generated `<!-- fleet:* -->` sections are current (after a build; `npx mcp-utils-skill-sections --write` regenerates them).
 - `node dist/bundle.js` — launch the MCP server over stdio (also starts the WS listener).
 - `npx tsx scripts/probe-find-slots.ts` — live GET round-trip via the extension.
 - `npx tsx scripts/probe-favorites-toggle.ts` — live add + remove favorite.
@@ -78,12 +79,12 @@ All `probe-*.ts` / `e2e-*.ts` scripts require the ContextMint Bridge extension i
   - **`src/transport-mcp-chrome.ts`** — `McpChromeTransport`: opt-in via `OT_BRIDGE=mcp-chrome`. Talks to hangwin/mcp-chrome's HTTP MCP at `127.0.0.1:12306/mcp`. Each fetch maps to a `chrome_network_request` call pinned to `tabUrl: "https://www.opentable.com/"`. Requires the `tabUrl` param landing upstream — see https://github.com/hangwin/mcp-chrome/pull/348.
 - **`src/client.ts`** — `OpenTableClient`: thin facade over `OpenTableTransport`. `fetchHtml(path)` for GETs that return HTML, `fetchJson(path, init)` for JSON POSTs/DELETEs. Maps non-2xx, empty-body (204), and sign-in-page responses into typed errors. Transport-agnostic.
 - **`src/tools/*.ts`** — one file per concern (reservations, restaurants, favorites, search, user). Each exports `registerXxxTools(server, client)`. See "Tool surface" below. `tools/booking-flow.ts` is the exception: not a tool registrar but the shared booking primitives (`lockSlot`, `makeReservation`) behind `opentable_book`/`opentable_book_preview` and `opentable_modify`/`opentable_modify_preview` — it hides the Standard-vs-Experience and new-book-vs-modify body/response divergence. The persisted-query hashes + endpoint paths stay in `tools/reservations.ts` and are passed in.
-- **`src/tools/hints.ts`** — `foodMeta()`, the context-group hint (`_meta.mint`, domain `food`) every tool but the healthcheck passes to `registerTool`. `opentable_list_reservations` is the one canonical read (`whats-on`, `when: start_date/end_date`, `view: "brief"`, no subject — one diner). `tests/hints.test.ts` enumerates the served tools, so a new tool fails until it declares an intent.
+- **`src/tools/hints.ts`** — `foodMeta = mintMeta('food')` (`@chrischall/mcp-utils/mint`), the context-group hint (`_meta.mint`, domain `food`) every tool but the healthcheck passes to `registerTool`. `opentable_list_reservations` is the one canonical read (`whats-on`, `when: start_date/end_date`, `view: "brief"`, no subject — one diner). `tests/hints.test.ts` checks the host contract with `expectMintHintContract` and the intent table with `mintHintReport`, so a new tool fails until it declares an intent. The brief lines are built by `briefReservationLine` on mcp-utils' `briefLine` (with `, party of <n>` kept whole) and answered through `briefKit` in `src/view.ts`.
 - **`src/parse-*.ts`** — pure HTML/JSON parsers. Fully unit-tested.
 - **`src/initial-state.ts`** — extracts `window.__INITIAL_STATE__` from SSR HTML pages.
 - **`src/booking-token.ts`** — encodes/decodes the opaque, stateless, HMAC-signed `booking_token` (base64url JSON + signature, 10-minute lifetime) that bridges `opentable_book_preview` → `opentable_book` with a tamper check.
-- **`tests/`** — 1:1 mirror of `src/`. `tests/helpers.ts` re-exports the in-memory MCP harness (`createTestHarness`, `parseToolResult`) from `@chrischall/mcp-utils/test` so the existing `../helpers.js` call sites keep working. WS-protocol-level tests now live upstream in the fetchproxy repo.
-- **`@chrischall/mcp-utils`** — shared helper package used across the fleet (also imported throughout `src/`, e.g. `readEnvVar`, error/result helpers). Its `/test` entry provides the test harness and the `versionSyncTest` drift guard.
+- **`tests/`** — 1:1 mirror of `src/`, importing the in-memory MCP harness (`createTestHarness`, `parseToolResult`) straight from `@chrischall/mcp-utils/test`. The contract tests use the same kit: `tool-annotations.test.ts` (`annotationProblems`), `hints.test.ts` (`expectMintHintContract`), `manifest.test.ts` (`checkPackaging` / `checkManifestRoster` / `checkReleaseFiles`), `server-boot.test.ts` (`defineServerBootSuite`, which boots `dist/bundle.js`; skipped until a build exists) and `version-sync.test.ts`. WS-protocol-level tests live upstream in the fetchproxy repo.
+- **`@chrischall/mcp-utils`** — shared helper package used across the fleet (also imported throughout `src/`, e.g. `readEnvVar`, `readPortEnv`, `messageOf`, error/result helpers, `createViewKit`). It also supplies the tsconfig presets (`tsconfig.json` / `tsconfig.test.json` extend them), `defineFleetConfig` for `vitest.config.ts`, and the `mcp-utils-bundle` CLI.
 
 ## Tool surface
 
@@ -103,13 +104,13 @@ All `probe-*.ts` / `e2e-*.ts` scripts require the ContextMint Bridge extension i
 | `opentable_add_favorite` | `tools/favorites.ts` | POST `/dapi/wishlist/add` | write |
 | `opentable_remove_favorite` | `tools/favorites.ts` | POST `/dapi/wishlist/remove` | write |
 
-Note: `manifest.json` now lists all 13 tools (was historically out of sync — `opentable_book_preview` was missing). The release workflow rewrites versions but not the tool list — if you change the tool surface, update `manifest.json` by hand.
+The release workflow rewrites versions but not the tool list — if you change the tool surface, update `manifest.json` by hand (`tests/manifest.test.ts` fails until you do).
 
 ## Environment
 
 No environment variables required. Auth lives in the user's browser via the companion extension. `.env.example` is kept as a marker only.
 
-Optional knobs, all declared in `manifest.json` (`user_config`) and `server.json` and pinned by `tests/manifest.test.ts`: `OT_BRIDGE`, `OT_MCP_CHROME_URL`, `OT_WS_PORT` (see Bridge selection), plus `FETCHPROXY_WS_HOST` / `FETCHPROXY_IDENTITY_DIR`, which the bundled `@fetchproxy/server` reads because we never pass `host` / `identityDir` (hosted topologies only). The `bundle` script `--define`s three env reads that are inert in the bundle, so the fleet env lint (which scans `dist/`) sees only keys the server honours: `FETCHPROXY_WS_PORT` (we always pass `port`, so fetchproxy never consults it — `OT_WS_PORT` is the knob) and ws's `WS_NO_BUFFER_UTIL` / `WS_NO_UTF_8_VALIDATE` (the .mcpb ships no `node_modules`, so the optional native addons can never load).
+Optional knobs, all declared in `manifest.json` (`user_config`) and `server.json` and pinned by `tests/manifest.test.ts`: `OT_BRIDGE`, `OT_MCP_CHROME_URL`, `OT_WS_PORT` (see Bridge selection), plus `FETCHPROXY_WS_HOST` / `FETCHPROXY_IDENTITY_DIR`, which the bundled `@fetchproxy/server` reads because we never pass `host` / `identityDir` (hosted topologies only). `FETCHPROXY_WS_PORT` is honoured as well: an unset `OT_WS_PORT` passes no port, so `@fetchproxy/server` applies its own `FETCHPROXY_WS_PORT ?? 37149`. It is the fleet-wide override, not this server's knob, so it is not declared. The `bundle` script's `--ws-no-native` defines ws's `WS_NO_BUFFER_UTIL` / `WS_NO_UTF_8_VALIDATE` away (the .mcpb ships no `node_modules`, so the optional native addons can never load). The `.mcpb` is packed from the `mcp-publish` allowlist (manifest.json, package.json, dist/bundle.js, LICENSE): there is no `.mcpbignore`.
 
 ## Conventions
 
@@ -124,32 +125,11 @@ Optional knobs, all declared in `manifest.json` (`user_config`) and `server.json
 
 ## Testing
 
-Tests live in `tests/`, a 1:1 mirror of `src/`. Run with `npm test` (vitest). All fetches are mocked — no real network. `vitest.config.ts` enables v8 coverage reporting (`npm run test:coverage`) but does not enforce thresholds.
+Tests live in `tests/`, a 1:1 mirror of `src/`. Run with `npm test` (vitest). All fetches are mocked — no real network. `vitest.config.ts` (`defineFleetConfig`) enables v8 coverage reporting (`npm run test:coverage`) but does not enforce thresholds.
 
-## Publishing constraints
+## Publishing and versioning
 
-The MCP Registry's [server.schema.json](https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json) caps `server.json`'s `description` at **100 characters**. Values over that fail `mcp-publisher publish` with HTTP 422 (`validation failed: expected length <= 100, location: body.description`). The other description fields (`manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`) have no published length constraint and can stay longer.
-
-Sanity-check before committing a description change:
-
-```bash
-jq -r '.description | length' server.json
-```
-
-## Versioning
-
-Version appears in SIX places — all must match:
-
-1. `package.json` → `"version"`
-2. `package-lock.json` → kept in sync by `npm version` / `npm install --package-lock-only`
-3. `src/index.ts` → the `VERSION` const (tagged `// x-release-please-version`), fed to the `McpServer` constructor and the startup `console.error` banner. `tests/version-sync.test.ts` (via `@chrischall/mcp-utils/test`'s `versionSyncTest`) fails CI if this annotation drifts from `package.json`.
-4. `manifest.json` → `"version"`
-5. `server.json` → `"version"` and `packages[].version`
-6. `.claude-plugin/plugin.json` → `"version"` AND `.claude-plugin/marketplace.json` → `metadata.version` + `plugins[].version`
-
-### Important
-
-Do NOT manually bump versions or create tags unless the user explicitly asks. Versioning is handled by **release-please** (`.github/workflows/release-please.yml`). `release-please-config.json` registers all of the files above as `extra-files`, so a single release PR bumps them in lockstep.
+The `server.json` description limit, the version-bearing files and release-please's ownership of versions are fleet conventions: see `docs/fleet-conventions.md` in [`chrischall/workflows`](https://github.com/chrischall/workflows). `tests/manifest.test.ts` (`checkPackaging`, `checkReleaseFiles`) and `tests/version-sync.test.ts` enforce them here.
 
 ### Release workflow
 
