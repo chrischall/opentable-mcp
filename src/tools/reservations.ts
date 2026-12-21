@@ -286,6 +286,9 @@ function requireDiningAreaId(
   return resolved;
 }
 
+/** Most restaurants one opentable_find_slots_many call will ask about. */
+export const FIND_SLOTS_MANY_MAX = 20;
+
 /**
  * `variables` for the RestaurantsAvailability query — the restaurant page's
  * own variable set (captured from its Apollo link 2026-09-02), minus the
@@ -302,9 +305,6 @@ function requireDiningAreaId(
  * `scripts/probe-experience-slot-lock-hash.ts`) send the same variables as
  * the tool instead of a drifting copy.
  */
-/** Most restaurants one opentable_find_slots_many call will ask about. */
-export const FIND_SLOTS_MANY_MAX = 20;
-
 export function buildAvailabilityVariables(input: {
   restaurant_ids: number[];
   date: string;

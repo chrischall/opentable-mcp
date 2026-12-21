@@ -4,7 +4,7 @@ Guidance for Claude working in this repo.
 
 ## TL;DR
 
-OpenTable MCP server with 13 tools (read + write), fronted by a
+OpenTable MCP server with 16 tools (read + write), fronted by a
 pluggable browser bridge. Default transport: localhost WebSocket via
 [`@fetchproxy/server`](https://github.com/chrischall/fetchproxy) — the
 companion browser extension, ContextMint Bridge, is installed separately
@@ -33,7 +33,8 @@ session — their cookies, their TLS, their JS context — never ours.
   fetches. Live-verification of this path is pending the upstream merge.
   **Read-only:** writes (book, modify, cancel, favorites) are refused up
   front — they need a CSRF-bearing relay tab this transport can't supply —
-  and `opentable_find_slots` is unavailable (no `graphql` capability).
+  and `opentable_find_slots` / `opentable_find_slots_many` are unavailable
+  (no `graphql` capability).
 
 ## Commands
 
@@ -95,7 +96,9 @@ All `probe-*.ts` / `e2e-*.ts` scripts require the ContextMint Bridge extension i
 | `opentable_list_favorites` | `tools/favorites.ts` | GET `/user/favorites` SSR | read |
 | `opentable_search_restaurants` | `tools/search.ts` | POST `/dapi/fe/gql?opname=Autocomplete` | read |
 | `opentable_get_restaurant` | `tools/restaurants.ts` | GET `/r/{slug}` SSR (falls back to legacy root `/{slug}`) | read |
+| `opentable_get_menu` | `tools/restaurants.ts` | same restaurant page SSR (`restaurantProfile.menus`) | read |
 | `opentable_find_slots` | `tools/reservations.ts` | `RestaurantsAvailability` via fetchproxy's `graphql` capability (not a raw fetch — see gotchas) | read |
+| `opentable_find_slots_many` | `tools/reservations.ts` | same `RestaurantsAvailability` op, up to 20 restaurant ids in one query | read |
 | `opentable_book_preview` | `tools/reservations.ts` | GET `/booking/details` SSR + POST `BookDetailsStandardSlotLock` | read |
 | `opentable_book` | `tools/reservations.ts` | (token path) POST `/dapi/booking/make-reservation`; (no-token path) GET `/booking/details` SSR + POST `BookDetailsStandardSlotLock` → POST `/dapi/booking/make-reservation` | write |
 | `opentable_modify_preview` | `tools/reservations.ts` | GET `/booking/details?…&isModify=true` SSR + POST `BookDetailsStandardSlotLock` | read |
@@ -103,6 +106,7 @@ All `probe-*.ts` / `e2e-*.ts` scripts require the ContextMint Bridge extension i
 | `opentable_cancel` | `tools/reservations.ts` | POST `/dapi/fe/gql?opname=CancelReservation` | write |
 | `opentable_add_favorite` | `tools/favorites.ts` | POST `/dapi/wishlist/add` | write |
 | `opentable_remove_favorite` | `tools/favorites.ts` | POST `/dapi/wishlist/remove` | write |
+| `opentable_healthcheck` | `tools/healthcheck.ts` | GET `/robots.txt` (bridge probe) | read |
 
 The release workflow rewrites versions but not the tool list — if you change the tool surface, update `manifest.json` by hand (`tests/manifest.test.ts` fails until you do).
 
