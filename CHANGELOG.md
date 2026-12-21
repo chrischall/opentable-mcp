@@ -5,7 +5,7 @@
 
 ### Features
 
-* opentable_find_slots_many checks up to 20 restaurants in one query ([#324](https://github.com/chrischall/opentable-mcp/issues/324)) ([09928c1](https://github.com/chrischall/opentable-mcp/commit/09928c16464ebda8b91b429cf3f22b101a6804ab))
+* opentable_find_slots_many checks up to 20 restaurants in one query (thanks @paulpasciucco) ([#324](https://github.com/chrischall/opentable-mcp/issues/324)) ([09928c1](https://github.com/chrischall/opentable-mcp/commit/09928c16464ebda8b91b429cf3f22b101a6804ab))
 
 
 ### Bug Fixes
