@@ -286,6 +286,9 @@ function requireDiningAreaId(
   return resolved;
 }
 
+/** Most restaurants one opentable_find_slots_many call will ask about. */
+export const FIND_SLOTS_MANY_MAX = 20;
+
 /**
  * `variables` for the RestaurantsAvailability query — the restaurant page's
  * own variable set (captured from its Apollo link 2026-09-02), minus the
@@ -408,6 +411,65 @@ export function registerReservationTools(
       }
       client.recordCapability?.('availability', 'passed');
       return viewResponse(view, slots);
+    }
+  );
+
+  server.registerTool(
+    'opentable_find_slots_many',
+    {
+      _meta: foodMeta('lookup', { aliases: ['tables', 'availability across restaurants', 'open tables'] }),
+      description:
+        `Check availability at up to ${FIND_SLOTS_MANY_MAX} OpenTable restaurants in ONE RestaurantsAvailability query (the same query OpenTable's own search results page sends for many restaurants at once), for one date, time and party size. Returns one entry per requested restaurant, in the order given: { restaurant_id, slots } where slots has the same shape as opentable_find_slots (reservation_token + slot_hash usable with opentable_book_preview/opentable_book). An empty slots list means OpenTable answered for that restaurant and has nothing in the window. Restaurants OpenTable did not answer for (not on its booking network, e.g. listing-only venues, or a wrong id) come back in not_returned — unverified, not full. Use opentable_search_restaurants for ids. Same "operation ... not yet observed" caveat as opentable_find_slots.`,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      inputSchema: z.object({
+        view: viewArg(),
+        restaurant_ids: z
+          .array(PositiveInt)
+          .min(1)
+          .max(FIND_SLOTS_MANY_MAX)
+          .describe(`1-${FIND_SLOTS_MANY_MAX} OpenTable restaurant ids; duplicates are ignored`),
+        date: ReservationDate('YYYY-MM-DD'),
+        time: ReservationTime('HH:MM (24h) — anchor time; slots come back relative to this'),
+        party_size: PositiveInt,
+        database_region: DatabaseRegion,
+      }),
+    },
+    async ({ restaurant_ids, date, time, party_size, database_region, view }) => {
+      const ids = [...new Set(restaurant_ids)];
+      const data = (await client.graphqlQuery(
+        AVAILABILITY_GRAPHQL_OP_NAME,
+        buildAvailabilityVariables({
+          restaurant_ids: ids,
+          date,
+          time,
+          party_size,
+          database_region: database_region ?? DEFAULT_DATABASE_REGION,
+        })
+      )) as { availability?: unknown } | null | undefined;
+      // OpenTable answers a non-bookable restaurant with a null entry; drop
+      // those before parsing (the single-restaurant parser would throw on
+      // them) and report the id as not_returned instead.
+      const entries = data?.availability;
+      const cleaned = Array.isArray(entries)
+        ? entries.filter(
+            (e): e is { restaurantId: number } =>
+              !!e && typeof (e as { restaurantId?: unknown }).restaurantId === 'number'
+          )
+        : entries;
+      let slots: ReturnType<typeof parseAvailabilityResponse>;
+      try {
+        slots = parseAvailabilityResponse({ data: { ...(data ?? {}), availability: cleaned } }, date, time, party_size);
+      } catch (error) {
+        client.recordCapability?.('availability', 'failed', 'parse_error');
+        throw error;
+      }
+      client.recordCapability?.('availability', 'passed');
+      const answered = new Set((cleaned as { restaurantId: number }[]).map((e) => e.restaurantId));
+      const restaurants = ids
+        .filter((id) => answered.has(id))
+        .map((id) => ({ restaurant_id: id, slots: slots.filter((s) => s.restaurant_id === id) }));
+      const not_returned = ids.filter((id) => !answered.has(id));
+      return viewResponse(view, { date, time, party_size, restaurants, not_returned });
     }
   );
 
