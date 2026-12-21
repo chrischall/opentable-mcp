@@ -31,6 +31,7 @@ No cookie-pasting. No cycletls. No Playwright. Just your own browser, acting on 
 | `opentable_get_restaurant` | read | `/r/{slug}` SSR (`__INITIAL_STATE__`) |
 | `opentable_get_menu` | read | Restaurant profile SSR (`restaurantProfile.menus`) |
 | `opentable_find_slots` | read | `/dapi/fe/gql?opname=RestaurantsAvailability` |
+| `opentable_find_slots_many` | read | `/dapi/fe/gql?opname=RestaurantsAvailability` (up to 20 restaurant ids in one query) |
 | `opentable_book_preview` | read | `/booking/details` SSR + `SlotLock` |
 | `opentable_book` | write | `SlotLock` → `/dapi/booking/make-reservation` |
 | `opentable_cancel` | write | `/dapi/fe/gql?opname=CancelReservation` |

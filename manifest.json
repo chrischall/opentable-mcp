@@ -103,6 +103,10 @@
       "description": "List available reservation slots for a restaurant on a given date + party size."
     },
     {
+      "name": "opentable_find_slots_many",
+      "description": "Check availability at up to 20 restaurants in one query for a date, time + party size; restaurants OpenTable did not answer for are listed as not_returned."
+    },
+    {
       "name": "opentable_book_preview",
       "description": "Preview an OpenTable booking before committing — surfaces the cancellation policy + saved card; required for CC-required slots."
     },

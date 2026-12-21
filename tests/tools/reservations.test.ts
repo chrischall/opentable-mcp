@@ -260,6 +260,78 @@ describe('reservation tools', () => {
     });
   });
 
+  describe('opentable_find_slots_many', () => {
+    const slot = (tok: string, offset: number) => ({
+      isAvailable: true,
+      timeOffsetMinutes: offset,
+      slotAvailabilityToken: tok,
+      slotHash: `h-${tok}`,
+      type: 'Standard',
+      attributes: ['default'],
+      pointsValue: 100,
+      __typename: 'AvailableSlot',
+    });
+
+    it('sends every id in one query and groups slots per restaurant in request order', async () => {
+      mockGraphqlQuery.mockResolvedValue({
+        availability: [
+          { restaurantId: 7, availabilityDays: [{ slots: [slot('b', 30)] }] },
+          { restaurantId: 42, availabilityDays: [{ slots: [slot('a', 0), { isAvailable: false }] }] },
+          { restaurantId: 9, availabilityDays: [{ slots: [] }] },
+        ],
+      });
+      const result = await harness.callTool('opentable_find_slots_many', {
+        restaurant_ids: [42, 7, 9, 42],
+        date: '2026-05-01',
+        time: '19:00',
+        party_size: 2,
+      });
+      expect(mockGraphqlQuery).toHaveBeenCalledTimes(1);
+      expect(mockGraphqlQuery).toHaveBeenCalledWith(
+        'availability',
+        expect.objectContaining({ restaurantIds: [42, 7, 9], partySize: 2, databaseRegion: 'NA' })
+      );
+      const body = parseToolResult(result) as {
+        restaurants: { restaurant_id: number; slots: { reservation_token: string; time: string }[] }[];
+        not_returned: number[];
+      };
+      expect(body.restaurants.map((r) => r.restaurant_id)).toEqual([42, 7, 9]);
+      expect(body.restaurants[0].slots.map((s) => s.reservation_token)).toEqual(['a']);
+      expect(body.restaurants[1].slots[0].time).toBe('19:30');
+      expect(body.restaurants[2].slots).toEqual([]);
+      expect(body.not_returned).toEqual([]);
+    });
+
+    it('reports null entries and missing ids as not_returned instead of throwing', async () => {
+      mockGraphqlQuery.mockResolvedValue({
+        availability: [null, { restaurantId: 5, availabilityDays: [{ slots: [slot('c', 0)] }] }],
+      });
+      const result = await harness.callTool('opentable_find_slots_many', {
+        restaurant_ids: [104293, 5, 77],
+        date: '2026-05-01',
+        time: '19:00',
+        party_size: 2,
+      });
+      const body = parseToolResult(result) as {
+        restaurants: { restaurant_id: number }[];
+        not_returned: number[];
+      };
+      expect(body.restaurants.map((r) => r.restaurant_id)).toEqual([5]);
+      expect(body.not_returned).toEqual([104293, 77]);
+    });
+
+    it('refuses more than 20 ids', async () => {
+      const result = await harness.callTool('opentable_find_slots_many', {
+        restaurant_ids: Array.from({ length: 21 }, (_, i) => i + 1),
+        date: '2026-05-01',
+        time: '19:00',
+        party_size: 2,
+      });
+      expect(result.isError).toBe(true);
+      expect(mockGraphqlQuery).not.toHaveBeenCalled();
+    });
+  });
+
   describe('opentable_find_slots', () => {
     it('calls client.graphqlQuery with the availability op + variables, returns formatted slots', async () => {
       // client.graphqlQuery resolves to the GraphQL response's `data`

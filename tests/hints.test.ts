@@ -21,6 +21,7 @@ import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 const EXPECTED_INTENT: Record<string, string> = {
   opentable_list_reservations: 'whats-on',
   opentable_find_slots: 'lookup',
+  opentable_find_slots_many: 'lookup',
   opentable_book_preview: 'other',
   opentable_modify_preview: 'other',
   opentable_book: 'change',

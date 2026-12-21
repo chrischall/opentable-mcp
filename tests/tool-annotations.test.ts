@@ -39,7 +39,7 @@ const registered = () =>
 
 describe('every tool declares its annotations', () => {
   it('registers the full surface (guards against a registrar being dropped here)', async () => {
-    expect(await registered()).toHaveLength(15);
+    expect(await registered()).toHaveLength(16);
   });
 
   it('meets the fleet annotation rules', async () => {
