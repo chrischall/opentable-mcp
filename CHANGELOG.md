@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.5.0](https://github.com/chrischall/opentable-mcp/compare/v1.4.1...v1.5.0) (2026-12-21)
+
+
+### Features
+
+* opentable_find_slots_many checks up to 20 restaurants in one query (thanks @paulpasciucco) ([#324](https://github.com/chrischall/opentable-mcp/issues/324)) ([09928c1](https://github.com/chrischall/opentable-mcp/commit/09928c16464ebda8b91b429cf3f22b101a6804ab))
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#320](https://github.com/chrischall/opentable-mcp/issues/320)) ([d5d5df2](https://github.com/chrischall/opentable-mcp/commit/d5d5df2b1e5c2aa9ecaffcb29b4babf796232d13))
+* **deps:** bump @chrischall/mcp-utils from 3.13.2 to 3.14.0 in the production-dependencies group ([#323](https://github.com/chrischall/opentable-mcp/issues/323)) ([dd27c52](https://github.com/chrischall/opentable-mcp/commit/dd27c529088101f61e1ed7cce15f301f6120c8ef))
+* **deps:** bump @chrischall/mcp-utils from 3.4.0 to 3.4.1 in the production-dependencies group ([#310](https://github.com/chrischall/opentable-mcp/issues/310)) ([6d2b6c5](https://github.com/chrischall/opentable-mcp/commit/6d2b6c5663878d79b7b9820f2bf90bd7ff7f2fa6))
+* **deps:** bump @chrischall/mcp-utils from 3.8.1 to 3.9.0 in the production-dependencies group ([#314](https://github.com/chrischall/opentable-mcp/issues/314)) ([b1d4f40](https://github.com/chrischall/opentable-mcp/commit/b1d4f4040fe2935249c95352f00f57c549de6fe5))
+* **deps:** bump the production-dependencies group with 3 updates ([#312](https://github.com/chrischall/opentable-mcp/issues/312)) ([11fa7d7](https://github.com/chrischall/opentable-mcp/commit/11fa7d7e1a12452fb2376f8126c6ad1a543fb2f8))
+* **deps:** bump the production-dependencies group with 4 updates ([#321](https://github.com/chrischall/opentable-mcp/issues/321)) ([19f9563](https://github.com/chrischall/opentable-mcp/commit/19f95634b07e043d73ee9fca6b8b7ed122b33477))
+* **deps:** bump the security group across 1 directory with 2 updates ([#319](https://github.com/chrischall/opentable-mcp/issues/319)) ([b51647a](https://github.com/chrischall/opentable-mcp/commit/b51647aa2155669a244a0532f5225259049a28c5))
+
 ## [1.4.1](https://github.com/chrischall/opentable-mcp/compare/v1.4.0...v1.4.1) (2026-11-04)
 
 
