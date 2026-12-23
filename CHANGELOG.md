@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.5.1](https://github.com/chrischall/opentable-mcp/compare/v1.5.0...v1.5.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#329](https://github.com/chrischall/opentable-mcp/issues/329)) ([d39c74a](https://github.com/chrischall/opentable-mcp/commit/d39c74a341652b8eaa9fa8358063ba8866de7925))
+* **deps:** bump the MCP SDK to 2.6.0 ([#330](https://github.com/chrischall/opentable-mcp/issues/330)) ([f3450be](https://github.com/chrischall/opentable-mcp/commit/f3450be520e1fdef395b8a4ec7e9b94ada540ff2))
+
+
+### Documentation
+
+* **skills:** say the ContextMint Bridge store listings aren't public yet ([#327](https://github.com/chrischall/opentable-mcp/issues/327)) ([8a61c0e](https://github.com/chrischall/opentable-mcp/commit/8a61c0e07d5a9f31bbc444c49e961f5062603a61))
+
 ## [1.5.0](https://github.com/chrischall/opentable-mcp/compare/v1.4.1...v1.5.0) (2026-12-21)
 
 
