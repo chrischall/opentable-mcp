@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.2](https://github.com/chrischall/opentable-mcp/compare/v1.5.1...v1.5.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.2 and fetchproxy to 3.10.1 ([#334](https://github.com/chrischall/opentable-mcp/issues/334)) ([6237d59](https://github.com/chrischall/opentable-mcp/commit/6237d592543d61591f5e9cf7ddbcb212376c13c3))
+* **deps:** bump @fetchproxy/server from 3.9.0 to 3.10.0 in the production-dependencies group ([#332](https://github.com/chrischall/opentable-mcp/issues/332)) ([b283dc6](https://github.com/chrischall/opentable-mcp/commit/b283dc6a16243fd9c8a024229e8f29a4fece8b45))
+
 ## [1.5.1](https://github.com/chrischall/opentable-mcp/compare/v1.5.0...v1.5.1) (2026-12-23)
 
 
